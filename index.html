@@ -4,21 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Campus Information Retrieval</title>
-    <!-- Script -->
+    <script type="module" src="app.js"></script>
   </head>
   <body>
-    <!--
-    Aplikasi minimal menyediakan:
-
-    1. Kolom input query.
-    2. Tombol Search.
-    3. Pilihan metode pencarian.
-    4. Pilihan jumlah hasil Top-k.
-    5. Daftar dokumen hasil pencarian.
-    6. Similarity score dan posisi ranking.
-    7. Informasi dokumen yang relevan dengan query.
-     -->
-
     <header>
       <h1>Campus Information Retrieval</h1>
       <p>
@@ -30,12 +18,21 @@
     <main>
       <section class="search-section">
         <h2>Pencarian Dokumen</h2>
+        <h3 id="method-name">Boolean Retrival</h3>
 
         <div class="method-selection">
           <label for="method">Metode Pencarian</label>
           <select id="method">
             <option value="boolean">Boolean Retrieval</option>
             <option value="vsm">Vector Space Model (VSM)</option>
+          </select>
+        </div>
+
+        <div class="method-selection" style="display: none" id="topK-container">
+          <label for="topK">Jumlah Hasil</label>
+          <select id="topK">
+            <option value="5">Top 5</option>
+            <option value="10">Top 10</option>
           </select>
         </div>
 
@@ -71,7 +68,5 @@
     <footer>
       <p>Campus Information Retrieval &copy; 2026</p>
     </footer>
-
-    <script src="app.js"></script>
   </body>
 </html>

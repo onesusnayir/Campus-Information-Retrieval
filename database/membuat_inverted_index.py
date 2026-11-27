@@ -1,24 +1,33 @@
-
 import json
 import re
 import math
+import nltk
+
+from nltk.corpus import stopwords
+from Sastrawi.Stemmer.StemmerFactory import StemmerFactory
 from pathlib import Path
 from collections import Counter, defaultdict
 
+nltk.download("stopwords", quiet=True)
 
-# ==========================================
-# 1. KONFIGURASI
-# ==========================================
+stop_words = set(stopwords.words("indonesian"))
 
-COLLECTION_FILE = Path("database/collection.json")
-OUTPUT_INDEX = Path("database/inverted_index.json")
-OUTPUT_METADATA = Path("database/index_metadata.json")
+# Inisialisasi Stemmer Sastrawi
+factory = StemmerFactory()
+stemmer = factory.create_stemmer()
 
+# File Path
+INPUT_FILE = Path("../scrape/collection.json")
+COLLECTION_FILE = Path("collection.json")
+OUTPUT_INDEX = Path("inverted_index.json")
+OUTPUT_METADATA = Path("index_metadata.json")
 
-# ==========================================
-# 2. PREPROCESSING
-# ==========================================
+# Preprocessing untuk menghapus whitespace dan \n
+def preprocess_collection(text):
+    text = re.sub(r'\s+', ' ', text)
+    return text
 
+# PREPROCESSING
 def preprocess(text):
     """
     Preprocessing sederhana:
@@ -27,6 +36,7 @@ def preprocess(text):
     - Tokenization
     """
 
+    # Lower Case
     text = str(text).lower()
 
     # Menghapus karakter khusus
@@ -35,24 +45,41 @@ def preprocess(text):
     # Tokenization
     tokens = text.split()
 
+    # Stopword Removal
+    tokens = [
+        token for token in tokens
+        if token not in stop_words
+    ]
+
+    # Stemming
+    tokens = [
+        stemmer.stem(token)
+        for token in tokens
+    ]
+
+
     return tokens
 
 
-# ==========================================
-# 3. MEMBACA COLLECTION
-# ==========================================
 
-with open(COLLECTION_FILE, "r", encoding="utf-8") as file:
+# Membaca ../scrape/collection
+with open(INPUT_FILE, "r", encoding="utf-8") as file:
     collection = json.load(file)
+
+# Hapus Whitespace dan \n
+for item in collection:
+    item["nama_dokumen"] = preprocess_collection(item["nama_dokumen"])
+
+# Membuatkan ID
+for index, document in enumerate(collection, start=1):
+    document["doc_id"] = f"D{index}" 
 
 total_documents = len(collection)
 
 print(f"Total dokumen: {total_documents}")
 
 
-# ==========================================
-# 4. MEMBANGUN INVERTED INDEX
-# ==========================================
+# Membangun Inverted Index
 
 inverted_index = defaultdict(list)
 
@@ -64,12 +91,9 @@ for document in collection:
 
     # Menggabungkan judul dan isi dokumen
     title = document.get("nama_dokumen", "")
-    content = document.get("content", "")
-
-    text = f"{title} {content}"
 
     # Preprocessing
-    tokens = preprocess(text)
+    tokens = preprocess(title)
 
     # Menghitung TF
     term_frequencies = Counter(tokens)
@@ -86,10 +110,7 @@ for document in collection:
         })
 
 
-# ==========================================
-# 5. MENGHITUNG DF, IDF, DAN TF-IDF
-# ==========================================
-
+# Menghitung DF, IDF, & TF-IDF
 final_index = {}
 
 for term, posting_list in inverted_index.items():
@@ -114,10 +135,7 @@ for term, posting_list in inverted_index.items():
     }
 
 
-# ==========================================
-# 6. METADATA INDEX
-# ==========================================
-
+# 6. Metadata Index
 average_document_length = (
     sum(document_lengths.values()) / total_documents
     if total_documents > 0 else 0
@@ -133,14 +151,17 @@ metadata = {
 }
 
 
-# ==========================================
-# 7. MENYIMPAN HASIL
-# ==========================================
+# Menyimpan Hasil
+# Inverted Index: database/inverted_index.json
+# Metadata Index: database/index_metadata.json
 
-OUTPUT_INDEX.parent.mkdir(
-    parents=True,
-    exist_ok=True
-)
+with open(COLLECTION_FILE, "w", encoding="utf-8") as file:
+    json.dump(
+        collection,
+        file,
+        ensure_ascii=False,
+        indent=4
+    )
 
 with open(OUTPUT_INDEX, "w", encoding="utf-8") as file:
     json.dump(
@@ -159,9 +180,7 @@ with open(OUTPUT_METADATA, "w", encoding="utf-8") as file:
     )
 
 
-# ==========================================
-# 8. INFORMASI HASIL
-# ==========================================
+# Menampilkan informasi hasil
 
 print("\nIndexing berhasil!")
 
@@ -170,4 +189,5 @@ print(f"Total term    : {len(final_index)}")
 print(f"Rata-rata panjang dokumen : {average_document_length:.2f}")
 
 print(f"\nInverted index : {OUTPUT_INDEX}")
-print(f"Metadata       : {OUTPUT_METADATA}")
+print(f"\nMetadata       : {OUTPUT_METADATA}")
+print(f"Collection       : {COLLECTION_FILE}")
