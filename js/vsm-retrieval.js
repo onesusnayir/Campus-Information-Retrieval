@@ -1,4 +1,4 @@
-import { Stemmer } from 
+import { Stemmer } from
     "https://esm.sh/sastrawijs@1.1.0";
 import {
     collection,
@@ -7,7 +7,7 @@ import {
     invertedIndex
 } from "./data.js";
 
-const stemmer = new Stemmer()
+const stemmer = new Stemmer();
 
 // PreProcess
 function preprocess(text) {
@@ -37,8 +37,6 @@ export function vectorSpaceModel(query) {
     if (queryTokens.length === 0) {
         throw new Error("Query tidak boleh kosong.");
     }
-
-    const totalDocuments = collection.length;
 
     // Menghitung TF query
     const queryTF = {};
@@ -82,7 +80,7 @@ export function vectorSpaceModel(query) {
         let documentMagnitudeSquared = 0;
 
         // Panjang vector dokumen
-        for (const [term, termData] of Object.entries(invertedIndex)) {
+        for (const [, termData] of Object.entries(invertedIndex)) {
 
             const posting = termData.posting_list.find(
                 item => item.doc_id === docId
@@ -123,8 +121,22 @@ export function vectorSpaceModel(query) {
         }
     }
 
-    // Urutkan berdasarkan similarity tertinggi
-    results.sort((a, b) => b.similarity - a.similarity);
+    // Urutkan berdasarkan similarity tertinggi, lalu tie-breaking berdasarkan doc_id (D1, D2, ...)
+    results.sort((a, b) => {
+        const diff = b.similarity - a.similarity;
+        if (Math.abs(diff) > 1e-12) {
+            return diff;
+        }
+
+        const numA = parseInt(String(a.doc_id || "").replace(/\D+/g, ""), 10);
+        const numB = parseInt(String(b.doc_id || "").replace(/\D+/g, ""), 10);
+
+        if (!Number.isNaN(numA) && !Number.isNaN(numB) && numA !== numB) {
+            return numA - numB;
+        }
+
+        return String(a.doc_id || "").localeCompare(String(b.doc_id || ""));
+    });
 
     return results;
 }

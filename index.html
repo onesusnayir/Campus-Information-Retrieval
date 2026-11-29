@@ -4,15 +4,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Campus Information Retrieval</title>
+    <link rel="stylesheet" href="styles.css" />
     <script type="module" src="app.js"></script>
   </head>
   <body>
     <header>
-      <h1>Campus Information Retrieval</h1>
-      <p>
-        Sistem Pencarian Dokumen Universitas Pembangunan Nasional Veteran
-        Jakarta
-      </p>
+      <div class="header-inner">
+        <img
+          src="assets/logo-upnvj.png"
+          alt="Logo UPN Veteran Jakarta"
+          class="header-logo"
+        />
+        <div class="header-text">
+          <h1>Campus Information Retrieval</h1>
+          <p>
+            Sistem Pencarian Dokumen Universitas Pembangunan Nasional Veteran
+            Jakarta
+          </p>
+        </div>
+      </div>
     </header>
 
     <main>
@@ -42,7 +52,8 @@
             id="query"
             placeholder="Masukkan kata kunci pencarian..."
           />
-          <button id="searchBtn">Cari</button>
+          <button type="button" id="searchBtn">Cari</button>
+          <button type="button" id="clearBtn">Hapus</button>
         </div>
 
         <p id="searchHint">
