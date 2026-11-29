@@ -18,17 +18,17 @@ export function updateMethodUI() {
     } else {
         hint.textContent =
         "Masukkan kata kunci biasa untuk mencari dokumen berdasarkan relevansi.";
-        
+
         methodDisplay.textContent = "Vector Space Model (VSM)";
         topKContainer.style.display = "block";
         search();
     }
 }
 
-export function updateTopK(){
-    const TopK = document.getElementById("topK").value
-    search()
-    updateSearchURL(undefined, undefined, TopK)
+export function updateTopK() {
+    const TopK = document.getElementById("topK").value;
+    search();
+    updateSearchURL(undefined, undefined, TopK);
 }
 
 // Tampilkan hasil di HTML
@@ -38,7 +38,7 @@ export function displayResults(results, method, query) {
     const resultCount = document.getElementById("resultCount");
     const queryDisplay = document.getElementById("queryDisplay");
 
-    queryDisplay.textContent = `Hasil Query "${query}"`
+    queryDisplay.textContent = query ? `Hasil Query "${query}"` : "";
     resultCount.textContent = `${results.length} dokumen`;
 
     if (results.length === 0) {
@@ -48,7 +48,11 @@ export function displayResults(results, method, query) {
         return;
     }
 
-    resultsContainer.innerHTML = results.map(document => {
+    resultsContainer.innerHTML = results.map((document, index) => {
+
+        const rankBadge = method === "vsm"
+            ? `<span class="rank">#${index + 1}</span>`
+            : "";
 
         const score = method === "vsm"
             ? `<span class="score">
@@ -60,9 +64,14 @@ export function displayResults(results, method, query) {
             ? document.kategori_dokumen.join(", ")
             : (document.kategori_dokumen || "-");
 
+        const tanggal = document.tanggal || document.tanggal_update || "-";
+
         return `
             <div class="document-card">
-                <h3>${escapeHTML(document.nama_dokumen || "Tanpa judul")}</h3>
+                <div class="doc-card-head">
+                    ${rankBadge}
+                    <h3>${escapeHTML(document.nama_dokumen || "Tanpa judul")}</h3>
+                </div>
 
                 ${score}
 
@@ -77,8 +86,8 @@ export function displayResults(results, method, query) {
                 </p>
 
                 <p>
-                    <strong>Tanggal update:</strong>
-                    ${escapeHTML(document.tanggal_update || "-")}
+                    <strong>Tanggal:</strong>
+                    ${escapeHTML(tanggal)}
                 </p>
 
                 <a href="${escapeHTML(document.link_dokumen || "#")}"
