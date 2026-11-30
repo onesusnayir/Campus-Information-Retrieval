@@ -8,6 +8,7 @@ Data yang digunakan pada projek ini berasal dari dokumen yang ada di Universitas
 2. [e-Dokumen Laporan Survei](https://new-fik.upnvj.ac.id/e-dokumen/e-dokumen-laporan-survei/)
 3. [Renstra](https://new-fik.upnvj.ac.id/renstra/)
 4. [Klasifikasi Arsip : Lainnya](https://www.upnvj.ac.id/id/e-arsip/category/lainnya.html)
+5. [Klasifikasi Arsip: Peraturan Rektor](https://www.upnvj.ac.id/id/e-arsip/category/peraturan-rektor.html)
 
 Total terdapat 104 Dokumen.
 

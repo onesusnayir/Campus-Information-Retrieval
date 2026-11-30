@@ -2,7 +2,9 @@ import requests
 import json
 import time
 import re
+import gdown
 
+from urllib.parse import urlparse, unquote
 from datetime import datetime
 from bs4 import BeautifulSoup
 from pathlib import Path
@@ -19,12 +21,166 @@ html_files = [
     Path("arsip_upn.html")
 ]
 
+DOWNLOAD_DIR = Path("../file")
+DOWNLOAD_DIR.mkdir(exist_ok=True)
+
 # File output
 collection_file = Path("collection.json")
 
 data = []
 import re
 from datetime import datetime
+
+def get_download_url(url):
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+
+    # Google Docs
+    if "docs.google.com" in host:
+        match = re.search(r"/document/d/([^/]+)", parsed.path)
+
+        if match:
+            file_id = match.group(1)
+            return (
+                f"https://docs.google.com/document/d/"
+                f"{file_id}/export?format=pdf"
+            )
+
+        # Google Slides
+        match = re.search(r"/presentation/d/([^/]+)", parsed.path)
+
+        if match:
+            file_id = match.group(1)
+            return (
+                f"https://docs.google.com/presentation/d/"
+                f"{file_id}/export/pdf"
+            )
+
+    # URL biasa atau direct download
+    return url
+
+def download_file(url):
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+
+    try:
+        # Google Drive
+        if host in ["drive.google.com", "www.drive.google.com"]:
+
+            filename = re.sub(
+                r'[<>:"/\\|?*\x00-\x1f]',
+                "_",
+                nama_dokumen
+            ).strip(" .")
+
+            if not filename:
+                filename = "downloaded_file"
+
+            # Download menggunakan gdown
+            output = DOWNLOAD_DIR / f"{filename}.download"
+
+            result = gdown.download(
+                url=url,
+                output=str(output),
+                quiet=False,
+                fuzzy=True
+            )
+
+            if not result:
+                print(f"Gagal download Google Drive: {url}")
+                return None
+
+            # Cek apakah file PDF
+            with open(output, "rb") as file:
+                signature = file.read(5)
+
+            if signature == b"%PDF-":
+                filepath = output.with_suffix(".pdf")
+            else:
+                filepath = output.with_suffix(".bin")
+
+            output.rename(filepath)
+
+            print(f"Berhasil: {filepath}")
+            return str(filepath)
+
+        # Google Docs / Slides
+        download_url = get_download_url(url)
+
+        response = session.get(
+            download_url,
+            stream=True,
+            timeout=60
+        )
+
+        response.raise_for_status()
+
+        content_type = response.headers.get(
+            "Content-Type", ""
+        ).lower()
+
+        if "text/html" in content_type:
+            print(f"Gagal: Server mengembalikan HTML - {url}")
+            return None
+
+        content_disposition = response.headers.get(
+            "Content-Disposition", ""
+        )
+
+        filename_match = re.search(
+            r"filename\*=UTF-8''([^;]+)|filename=\"?([^\";]+)",
+            content_disposition
+        )
+
+        if filename_match:
+            filename = unquote(
+                filename_match.group(1) or filename_match.group(2)
+            )
+        else:
+            filename = Path(
+                unquote(urlparse(response.url).path)
+            ).name
+
+        if not filename or Path(filename).stem.lower() in {
+            "view", "download", "file"
+        }:
+            filename = nama_dokumen or "downloaded_file"
+
+        filename = re.sub(
+            r'[<>:"/\\|?*\x00-\x1f]',
+            "_",
+            filename
+        )
+
+        filepath = DOWNLOAD_DIR / filename
+
+        counter = 1
+
+        while filepath.exists():
+            filepath = DOWNLOAD_DIR / (
+                f"{Path(filename).stem}_{counter}"
+                f"{Path(filename).suffix}"
+            )
+            counter += 1
+
+        with open(filepath, "wb") as file:
+            for chunk in response.iter_content(8192):
+                if chunk:
+                    file.write(chunk)
+
+        response.close()
+
+        print(f"Berhasil: {filepath}")
+        return str(filepath)
+
+    except Exception as e:
+        print(f"Gagal download {url}: {e}")
+        return None
+
+
+    finally:
+        if "response" in locals():
+            response.close()
 
 def extract_date(text):
     match = re.search(r'(\d{2} \w+ \d{4})', text)
@@ -143,13 +299,36 @@ for html_file in html_files:
         except Exception as error:
             print(f"    Terjadi kesalahan: {error}")
 
-        data.append({
-            "nama_dokumen": nama_dokumen,
-            "link_dokumen": link_dokumen,
-            "kategori_dokumen": kategori_dokumen,
-            "tanggal": tanggal
-        })
+        # Ekstrak Nama file dan Download File
+        ul = row.select_one(
+            "ul.list-inline.font-12.mb-10.mt-10"
+        )
 
+        link = None
+
+        if ul:
+            li_items = ul.find_all("li", recursive=False)
+
+            if len(li_items) >= 2:
+                anchor = li_items[1].find("a", href=True)
+
+                if anchor:
+                    url = (
+                        anchor.get("data-downloadurl")
+                        or anchor.get("href")
+                    )
+
+                    filepath = download_file(url)
+
+                    data.append({
+                        "nama_dokumen": nama_dokumen,
+                        "link_dokumen": link_dokumen,
+                        "kategori_dokumen": kategori_dokumen,
+                        "tanggal": tanggal,
+                        "download_url": url,
+                        "file_path": filepath,
+                        "download_status": "success" if filepath else "failed"
+                    })
         print("    Menunggu 20 detik...\n")
         time.sleep(20)
 

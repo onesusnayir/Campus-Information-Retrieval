@@ -8,15 +8,20 @@ export function loadSearchParams() {
     const method = params.get("method");
     const topK = params.get("topK");
 
-    document.getElementById("query").value = query;
+    const queryInput = document.getElementById("query");
+    if (queryInput) queryInput.value = query;
 
-    document.getElementById("method").value =
-        ["boolean", "vsm"].includes(method) ? method : "boolean";
+    const methodSelect = document.getElementById("method");
+    if (methodSelect) {
+        methodSelect.value = ["boolean", "vsm"].includes(method) ? method : "boolean";
+    }
 
-    document.getElementById("topK").value =
-        ["5", "10"].includes(topK) ? topK : "5";
+    const topKSelect = document.getElementById("topK");
+    if (topKSelect) {
+        topKSelect.value = ["5", "10"].includes(topK) ? topK : "5";
+    }
 
-    updateMethodUI();
+    updateMethodUI(false);
 
     return query;
 }
@@ -25,12 +30,26 @@ export function loadSearchParams() {
 export function updateSearchURL(query, method, topK) {
     const params = new URLSearchParams(window.location.search);
 
-    if (query !== undefined) params.set("query", query);
+    if (query !== undefined) {
+        if (query) {
+            params.set("query", query);
+        } else {
+            params.delete("query");
+        }
+    }
     if (method !== undefined) params.set("method", method);
-    if (topK !== undefined) params.set("topK", topK);
-    if(method === 'boolean') params.delete("topK")
+    if (topK !== undefined) {
+        if (method === "boolean") {
+            params.delete("topK");
+        } else {
+            params.set("topK", topK);
+        }
+    }
 
-    const newURL = `${window.location.pathname}?${params.toString()}`;
+    const nextSearch = params.toString();
+    const newURL = nextSearch
+        ? `${window.location.pathname}?${nextSearch}`
+        : window.location.pathname;
 
     history.replaceState(null, "", newURL);
 }

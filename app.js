@@ -1,72 +1,72 @@
-import { loadData, loadStopwords, collection } from "./js/data.js";
-import { loadSearchParams } from "./js/params.js";
 import { search } from "./js/search.js";
-import { updateMethodUI, updateTopK, displayResults } from "./js/display.js";
+import { getAllDocs } from "./js/get-all-docs.js";
+import { updateMethodUI, updateTopK } from "./js/display.js";
+import { loadSearchParams, updateSearchURL } from "./js/params.js";
 
 function clearSearch() {
     const queryInput = document.getElementById("query");
-    const method = document.getElementById("method").value;
+    const method = document.getElementById("method")?.value || "boolean";
     const status = document.getElementById("status");
 
-    queryInput.value = "";
-    displayResults([], method, "");
-    document.getElementById("queryDisplay").textContent = "";
+    if (queryInput) {
+        queryInput.value = "";
+        queryInput.focus();
+    }
 
-    status.textContent = "Query dan hasil pencarian dihapus.";
-    status.className = "";
+    if (status) {
+        status.textContent = "Query dihapus. Menampilkan semua dokumen.";
+        status.className = "";
+    }
 
-    const params = new URLSearchParams(window.location.search);
-    params.delete("query");
-    const nextSearch = params.toString();
-    const newURL = nextSearch
-        ? `${window.location.pathname}?${nextSearch}`
-        : window.location.pathname;
-    history.replaceState(null, "", newURL);
+    // Hapus parameter query dari URL
+    updateSearchURL("", method, document.getElementById("topK")?.value);
 
-    queryInput.focus();
+    // Tampilkan kembali semua dokumen
+    getAllDocs();
 }
 
 // EVENT LISTENERS
-document.getElementById("searchBtn")
-    .addEventListener("click", search);
+const searchBtn = document.getElementById("searchBtn");
+if (searchBtn) {
+    searchBtn.addEventListener("click", search);
+}
 
-document.getElementById("clearBtn")
-    .addEventListener("click", clearSearch);
+const clearBtn = document.getElementById("clearBtn");
+if (clearBtn) {
+    clearBtn.addEventListener("click", clearSearch);
+}
 
-document.getElementById("query")
-    .addEventListener("keydown", event => {
+const queryInput = document.getElementById("query");
+if (queryInput) {
+    queryInput.addEventListener("keydown", event => {
         if (event.key === "Enter") {
             search();
         }
     });
+}
 
 // Ketika metode pencarian berubah
-document.getElementById("method")
-    .addEventListener("change", updateMethodUI);
+const methodSelect = document.getElementById("method");
+if (methodSelect) {
+    methodSelect.addEventListener("change", () => updateMethodUI(true));
+}
 
-document.getElementById("topK")
-    .addEventListener("change", updateTopK);
+// Ketika topK berubah
+const topKSelect = document.getElementById("topK");
+if (topKSelect) {
+    topKSelect.addEventListener("change", updateTopK);
+}
 
 // Inisialisasi aplikasi
 async function init() {
-    // Ambil parameter pencarian dari URL
+    // Ambil parameter pencarian dari URL jika ada
     const query = loadSearchParams();
-
-    // Muat seluruh data yang diperlukan
-    await Promise.all([
-        loadData(),
-        loadStopwords()
-    ]);
 
     // Jalankan ulang pencarian jika URL memiliki query, atau tampilkan semua dokumen awal
     if (query) {
         search();
     } else {
-        const method = document.getElementById("method").value;
-        displayResults(collection, method, "Semua Dokumen");
-        document.getElementById("status").textContent =
-            `Berhasil memuat ${collection.length} dokumen.`;
-        document.getElementById("status").className = "";
+        getAllDocs();
     }
 }
 

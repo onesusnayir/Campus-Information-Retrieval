@@ -57,14 +57,18 @@ def preprocess(text):
         for token in tokens
     ]
 
-
     return tokens
-
-
 
 # Membaca ../scrape/collection
 with open(INPUT_FILE, "r", encoding="utf-8") as file:
     collection = json.load(file)
+
+# Filter download_status == success dan konten
+collection = [
+    item for item in collection
+    if item.get("download_status") != "failed"
+    and item.get("konten")
+]
 
 # Hapus Whitespace dan \n
 for item in collection:
@@ -89,11 +93,15 @@ for document in collection:
 
     doc_id = document["doc_id"]
 
+
     # Menggabungkan judul dan isi dokumen
     title = document.get("nama_dokumen", "")
+    content = document.get("konten", "")
+
+    teks = f"{title} {content}"
 
     # Preprocessing
-    tokens = preprocess(title)
+    tokens = preprocess(teks)
 
     # Menghitung TF
     term_frequencies = Counter(tokens)

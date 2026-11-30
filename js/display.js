@@ -1,45 +1,71 @@
 import { updateSearchURL } from "./params.js";
 import { search } from "./search.js";
 
-export function updateMethodUI() {
-    const method = document.getElementById("method").value;
+export function updateMethodUI(shouldSearch = false) {
+    const methodSelect = document.getElementById("method");
+    const method = methodSelect ? methodSelect.value : "boolean";
 
     const hint = document.getElementById("searchHint");
     const methodDisplay = document.getElementById("method-name");
     const topKContainer = document.getElementById("topK-container");
 
     if (method === "boolean") {
-        hint.textContent =
-            "Gunakan operator AND, OR, NOT dan tanda kurung.";
-
-        methodDisplay.textContent = "Boolean Retrieval";
-        topKContainer.style.display = "none";
-        search();
+        if (hint) {
+            hint.textContent = "Gunakan operator AND, OR, NOT dan tanda kurung.";
+        }
+        if (methodDisplay) {
+            methodDisplay.textContent = "Boolean Retrieval";
+        }
+        if (topKContainer) {
+            topKContainer.style.display = "none";
+        }
     } else {
-        hint.textContent =
-        "Masukkan kata kunci biasa untuk mencari dokumen berdasarkan relevansi.";
+        if (hint) {
+            hint.textContent = "Masukkan kata kunci biasa untuk mencari dokumen berdasarkan relevansi.";
+        }
+        if (methodDisplay) {
+            methodDisplay.textContent = "Vector Space Model (VSM)";
+        }
+        if (topKContainer) {
+            topKContainer.style.display = "block";
+        }
+    }
 
-        methodDisplay.textContent = "Vector Space Model (VSM)";
-        topKContainer.style.display = "block";
+    const query = document.getElementById("query")?.value.trim();
+    if (shouldSearch && query) {
         search();
     }
 }
 
 export function updateTopK() {
-    const TopK = document.getElementById("topK").value;
-    search();
-    updateSearchURL(undefined, undefined, TopK);
+    const topK = document.getElementById("topK")?.value;
+    const query = document.getElementById("query")?.value.trim();
+
+    if (query) {
+        search();
+    }
+    updateSearchURL(undefined, undefined, topK);
 }
 
 // Tampilkan hasil di HTML
 export function displayResults(results, method, query) {
-
     const resultsContainer = document.getElementById("results");
     const resultCount = document.getElementById("resultCount");
     const queryDisplay = document.getElementById("queryDisplay");
 
-    queryDisplay.textContent = query ? `Hasil Query "${query}"` : "";
-    resultCount.textContent = `${results.length} dokumen`;
+    if (queryDisplay) {
+        if (query === "Semua Dokumen") {
+            queryDisplay.textContent = "Semua Dokumen";
+        } else {
+            queryDisplay.textContent = query ? `Hasil Query "${query}"` : "";
+        }
+    }
+
+    if (resultCount) {
+        resultCount.textContent = `${results.length} dokumen`;
+    }
+
+    if (!resultsContainer) return;
 
     if (results.length === 0) {
         resultsContainer.innerHTML = `
@@ -49,14 +75,20 @@ export function displayResults(results, method, query) {
     }
 
     resultsContainer.innerHTML = results.map((document, index) => {
-
-        const rankBadge = method === "vsm"
+        const hasSimilarity = document.similarity !== undefined || document.score !== undefined;
+        const rankBadge = (method === "vsm" && hasSimilarity)
             ? `<span class="rank">#${index + 1}</span>`
             : "";
 
-        const score = method === "vsm"
+        const simValue = typeof document.similarity === "number"
+            ? (document.similarity * 100).toFixed(2)
+            : (document.score !== undefined && !Number.isNaN(Number(document.score))
+                ? (Number(document.score) * 100).toFixed(2)
+                : null);
+
+        const score = (method === "vsm" && simValue !== null)
             ? `<span class="score">
-                Similarity: ${(document.similarity * 100).toFixed(2)}%
+                Cosine: ${simValue}%
                </span>`
             : "";
 
@@ -65,19 +97,20 @@ export function displayResults(results, method, query) {
             : (document.kategori_dokumen || "-");
 
         const tanggal = document.tanggal || document.tanggal_update || "-";
+        const konten = document.konten || "";
 
         return `
             <div class="document-card">
                 <div class="doc-card-head">
                     ${rankBadge}
-                    <h3>${escapeHTML(document.nama_dokumen || "Tanpa judul")}</h3>
+                    <h3>${escapeHTML(document.nama_dokumen || document.title || "Tanpa judul")}</h3>
                 </div>
 
                 ${score}
 
                 <p>
                     <strong>ID:</strong>
-                    ${escapeHTML(document.doc_id)}
+                    ${escapeHTML(document.doc_id || document.id || "-")}
                 </p>
 
                 <p>
@@ -89,8 +122,13 @@ export function displayResults(results, method, query) {
                     <strong>Tanggal:</strong>
                     ${escapeHTML(tanggal)}
                 </p>
+                
+                ${konten ? `
+                <p class="konten-preview">
+                    ${escapeHTML(konten)}
+                </p>` : ""}
 
-                <a href="${escapeHTML(document.link_dokumen || "#")}"
+                <a href="${escapeHTML(document.link_dokumen || document.link || "#")}"
                    target="_blank"
                    rel="noopener noreferrer">
                     Lihat Dokumen
@@ -101,7 +139,8 @@ export function displayResults(results, method, query) {
 }
 
 // Mencegah teks dokumen dianggap sebagai HTML
-function escapeHTML(value) {
+export function escapeHTML(value) {
+    if (value === null || value === undefined) return "";
     return String(value).replace(/[&<>"']/g, char => ({
         "&": "&amp;",
         "<": "&lt;",
